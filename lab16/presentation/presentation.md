@@ -1,13 +1,13 @@
 ---
 ## Front matter
 lang: ru-RU
-title: Операционные системы
-subtitle: Планировщики событий
+title: Презентация по лабораторной работе 16
+subtitle: Базовая защита от атак типа «brute force»
 author:
   - Вишняков Родион Сергеевич
 institute:
   - Российский университет дружбы народов, Москва, Россия
-date: 24 октября
+date: 25 ноября 2026
 
 ## i18n babel
 babel-lang: russian
@@ -26,85 +26,44 @@ theme: Madrid
 
 ## Цель лабораторной работы
 
-Получение навыков работы с планировщиками событий cron и at.
+Получить навыки работы с программным средством Fail2ban для обеспечения базовой защиты от атак типа «brute force».
 
 # Процесс выполнения лабораторной работы
 
-## Получаем полномочия администратора
+## Установка и первичная настройка fail2ban на сервере. Завершена установка пакетов fail2ban, служба добавлена в автозагрузку и запущена (systemctl enable --now fail2ban), создан конфигурационный файл /etc/fail2ban/jail.d/customisation.local с временем блокировки 3600 секунд и защитой для sshd (порты ssh и 2022), sshd-ddos и selinux-ssh; после перезапуска службы по журналу /var/log/fail2ban.log подтверждён запуск этих правил.
 
-![root](image/1.png){ #fig:001 width=70% height=70% }
+![1](image/1.jpg){ #fig:001 width=70% height=70% }
 
-## Посмотрели статус демона crond
+## Расширение защиты на веб-сервер и почтовые службы. В файл /etc/fail2ban/jail.d/customisation.local добавлены секции фильтров для Apache (apache-auth, apache-badbots, apache-noscript, apache-overflows, apache-nohome, apache-botsearch, apache-fakegooglebot, apache-modsecurity, apache-shellshock) и почтовых сервисов (postfix, postfix-rbl, dovecot, postfix-sasl), выполнен перезапуск fail2ban и проверен журнал /var/log/fail2ban.log.
 
-![Статус crond](image/2.png){ #fig:002 width=70% height=70% }
+![2](image/2.jpg){ #fig:002 width=70% height=70% }
 
-## Посмотрели содержимое файла конфигурации /etc/crontab
+## Проверка активных правил и изменение лимита попыток входа на сервере. Командой fail2ban-client status подтверждена работа 16 изоляторов (jails), проверен исходный статус изолятора sshd (0 блокировок), после чего для тестирования установлен лимит в 2 неудачные попытки (fail2ban-client set sshd maxretry 2).
 
-![Файл конфигурации](image/3.png){ #fig:003 width=70% height=70% }
+![3](image/3.jpg){ #fig:002 width=70% height=70% }
 
-## Посмотрели список заданий в расписании
+##  Имитация атаки подбора пароля с клиентской ВМ. Выполняется подключение ssh rsvishnyakov@192.168.1.1 с преднамеренным многократным вводом неверного пароля (Permission denied).
 
-![Список заданий](image/4.png){ #fig:004 width=70% height=70% }
+![4](image/4.jpg){ #fig:003 width=70% height=70% }
 
-## Открыли файл расписания и добавили предоставленную строку
-
-![Файл расписания](image/5.png){ #fig:005 width=70% height=70% }
-
-## Посмотрели список заданий в расписании
-
-![Список заданий](image/6.png){ #fig:005 width=70% height=70% }
-
-## Просмотрели журнал системных событий
-
-![Журнал системных событий](image/7.png){ #fig:005 width=70% height=70% }
-
-## Изменили запись в расписании crontab
-
-![Запись в crontab](image/8.png){ #fig:006 width=70% height=70% }
-
-## Посмотрели список заданий в расписании
-
-![Список заданий](image/9.png){ #fig:006 width=70% height=70% }
-
-## Перешли в каталог /etc/cron.hourly и создали в нём файл сценария с именем eachhour
-
-![Создание файла сценария](image/10.png){ #fig:007 width=70% height=70% }
-
-## Открыли файл eachhour для редактирования и прописали в нём предоставленный скрипт
-
-![Файл eachhour](image/11.png){ #fig:007 width=70% height=70% }
-
-## Сделали файл сценария eachhour исполняемым
-
-![Файл eachhour](image/12.png){ #fig:007 width=70% height=70% }
-
-## Перешли в каталог /etc/crond.d и создали в нём файл с расписанием eachhour
-
-![Файл eachhour](image/13.png){ #fig:008 width=70% height=70% }
-
-## Просмотрели журнал системных событий
-
-![Журнал системных событий](image/14.png){ #fig:009 width=70% height=70% }
+## Проверка срабатывания блокировки и ручная разблокировка клиента на сервере. Вывод fail2ban-client status sshd фиксирует 3 неудачные попытки и блокировку клиентского адреса 192.168.1.2 (Currently banned: 1), после чего командой fail2ban-client set sshd unbanip 192.168.1.2 блокировка снимается и повторной проверкой подтверждается пустой список заблокированных IP.
  
-## Получаем полномочия администратора
+![5](image/5.jpg){ #fig:001 width=70% height=70% }
 
-![root](image/1.png){ #fig:001 width=70% height=70% }
+## Настройка и проверка «белого списка» (ignoreip). На сервере (нижнее окно) в /etc/fail2ban/jail.d/customisation.local добавлена строка ignoreip = 127.0.0.1/8 192.168.1.2 и перезапущена служба fail2ban. На клиенте (верхнее окно) повторно выполнены неудачные попытки входа по SSH, однако итоговая проверка fail2ban-client status sshd на сервере показывает отсутствие зафиксированных нарушений и блокировок (Currently banned: 0).
 
-## Проверили, что служба atd загружена и включена
+![6](image/6.jpg){ #fig:002 width=70% height=70% }
 
-![Служба atd](image/15.png){ #fig:009 width=70% height=70% }
+## Создание скрипта автоматизации Vagrant на сервере. Файл customisation.local скопирован в /vagrant/provision/server/protect/etc/fail2ban/jail.d/, создан и сделан исполняемым (chmod +x) скрипт /vagrant/provision/server/protect.sh для установки epel-release и fail2ban, копирования конфигурации, восстановления контекстов SELinux и запуска службы.
 
-## Задали выполнение команды logger message from at в 14:21
+![7](image/7.jpg){ #fig:003 width=70% height=70% }
 
-![logger message from at](image/16.png){ #fig:009 width=70% height=70% }
-
-## Убедились, что задание действительно запланировано
-
-![Запланированное задание](image/17.png){ #fig:009 width=70% height=70% }
+## Редактирование Vagrantfile на хост-машине. В блок конфигурации виртуальной машины server добавлен вызов провижининга server protect с указанием пути provision/server/protect.sh.
+ 
+![8](image/8.jpg){ #fig:001 width=70% height=70% }
 
 # Выводы по проделанной работе
 
 ## Вывод
 
-Мы получили навыки работы с планировщиками событий cron и at
-
+Мы получили навыки работы с программным средством Fail2ban для обеспечения базовой защиты от атак типа «brute force».
